@@ -1353,23 +1353,25 @@ def grab_screen():
         methods.remove(_working_method)
         methods.insert(0, _working_method)
 
+    pointer = load_config().get("show_cursor")
     for m in methods:
         img = None
         t0 = time.time()
         if m == "grim" and have("grim"):
             try:
-                out = subprocess.run([T("grim"), "-"], capture_output=True, env=clean_env(), timeout=10).stdout
+                out = subprocess.run([T("grim"), *(["-c"] if pointer else []), "-"], capture_output=True, env=clean_env(), timeout=10).stdout
                 img = Image.open(io.BytesIO(out)).convert("RGB") if out else None
             except Exception:
                 img = None
         elif m == "gnome" and have("gnome-screenshot"):
-            img = grab_with(lambda t: [T("gnome-screenshot"), "-f", t])
+            img = grab_with(lambda t: [T("gnome-screenshot"), *(["-p"] if pointer else []), "-f", t])
         elif m == "spectacle" and have("spectacle"):
-            img = grab_with(lambda t: [T("spectacle"), "-b", "-n", "-f", "-o", t])
+            img = grab_with(lambda t: [T("spectacle"), "-b", "-n", "-f",
+                                       *(["-p"] if pointer else []), "-o", t])
         elif m == "portal":
             img = grab_portal()
         elif m == "kwin":
-            img = grab_kwin()
+            img = grab_kwin(pointer)
         else:
             continue
         if img:
@@ -1393,7 +1395,7 @@ def grab_screen():
              f"({desktop or 'unknown'}).\nFix: {hint}")
 
 
-def grab_kwin():
+def grab_kwin(pointer=False):
     """KDE Plasma: ask KWin for each screen at its own resolution (pixel-perfect on
     mixed scaling, and fast). KWin only answers programs it trusts, which is what
     snypshot's own Python (set up by --setup) is for; otherwise this returns None and
@@ -1422,7 +1424,8 @@ def grab_kwin():
                     res, _ = bus.call_with_unix_fd_list_sync(
                         "org.kde.KWin", "/org/kde/KWin/ScreenShot2", "org.kde.KWin.ScreenShot2",
                         "CaptureScreen", G.Variant("(sa{sv}h)", (
-                            name, {"native-resolution": G.Variant("b", True)}, idx)),
+                            name, {"native-resolution": G.Variant("b", True),
+                                   "include-cursor": G.Variant("b", bool(pointer))}, idx)),
                         G.VariantType("(a{sv})"), Gio.DBusCallFlags.NONE, 5000, fds, None)
                 finally:
                     for fd in fds.steal_fds():
@@ -1506,6 +1509,7 @@ DEFAULTS = {
     "dim": 0.45,                    # how dark the area outside the selection is
     "show_size": True,              # the 800x600 label above the selection
     "watermark": True,              # a small "Screenshot taken with snypshot" in the bottom-right corner
+    "show_cursor": False,           # the mouse pointer in the screenshot (off, like Lightshot)
     "tray": True,                   # tray icon
     "classic_picker": False,        # the Windows/Lightshot color dialog instead of ours
     "picker_editor": False,         # our picker opens with the fine-tune editor showing
@@ -1576,7 +1580,8 @@ def load_config():
     pick("format", lambda v: v in ("png", "jpg"))
     pick("jpg_quality", lambda v: isinstance(v, int) and not isinstance(v, bool) and 50 <= v <= 100)
     pick("dim", lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 0.9)
-    for k in ("notify", "show_size", "watermark", "tray", "classic_picker", "picker_editor"):
+    for k in ("notify", "show_size", "watermark", "tray", "classic_picker", "picker_editor",
+              "show_cursor"):
         pick(k, lambda v: isinstance(v, bool))
     keys = cfg.get("keys") if isinstance(cfg.get("keys"), dict) else {}
     cfg["keys"] = {a: keys[a] if accel_ok(keys.get(a)) or keys.get(a) == "" else d
@@ -5452,6 +5457,9 @@ class Preferences:
                  "Right-click it for these preferences. Without it, open snypshot from "
                  "the app menu.")
         self.row(g, "Notifications", self.switch("notify"), "After copying or saving")
+        self.row(g, "Show mouse pointer", self.switch("show_cursor"),
+                 "Include the pointer in screenshots, where it was when you pressed the "
+                 "key. On KDE, and with grim or Spectacle; not on GNOME or X11 yet.")
         reset = Gtk.Button(label="Reset all preferences", halign=Gtk.Align.START)
         reset.connect("clicked", self.reset)
         pg.append(reset)

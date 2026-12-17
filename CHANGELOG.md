@@ -2,6 +2,9 @@
 
 ## 1.2
 
+**Added**
+- A "Show mouse pointer" setting (Preferences, General) puts the mouse pointer in your screenshots. It's off by default, like Lightshot. Works on KDE and with grim or Spectacle; not on GNOME or X11 yet.
+
 **Changed**
 - KDE: the screenshot now stays on top of everything on every monitor while it's open, like Lightshot. Windows that pop up meanwhile (for example Zoom when screen sharing ends) can't cover it or take focus from it, and it no longer shows up in the taskbar or Alt+Tab. Dialogs that belong to it, like the print dialog, still open on top of it.
 - Printing now uses your desktop's own print dialog (KDE's on Plasma, GTK's on GNOME), with all your printer's settings, instead of snypshot's own print window. snypshot's window is still there as a backup on desktops without one. Like Lightshot, the dialog opens on top of the screenshot instead of the screenshot disappearing first (on desktops that can't do that, the screenshot steps aside as before). Pressing Print Screen or Esc while the print dialog is open closes it and brings the screenshot back (once you've clicked Print, the page is on its way and the screenshot closes when it's sent).
